@@ -19,6 +19,8 @@ Generally, I'd like to simplify things a lot. I don't think that omake profits a
  - When there are several internal commands `ext1 | int1 | ... | int2 | ... | intM | extN`. Assume that the caller never writes into the pipeline (because we can transform this into a longer pipeline `caller | ...`). We break the pipeline up into sequential pieces consisting of at most one internal command and any number of external commands. The sequential piece k writes into a temporary file, and piece k+1 reads from this temp file.
  - When an internal command `intk` is running, it is possible that this command invokes another sub pipeline. This means our process model needs to be hierarchical.
 
+Difficulty: When an external command is run, it inherits a lot of file descriptors from omake. We need to be careful here, and set CLOSE_ON_EXEC where needed.
+
 ## Process abstraction
 
 A process may be an internal process or an external process. The latter guys are already implemented by the OS. What is an internal process? We have:
@@ -28,3 +30,73 @@ A process may be an internal process or an external process. The latter guys are
  - Environment variables.
  - File handles for stdin, stdout, stderr. Generally our abstraction needs to provide our own omake-handles, with our own read/write impl and our own close. Need the ability to catch closed handles.
  - State, and the ability to clone the state for creating child processes, or clone/modifying the state.
+
+A process has the ability to spawn a pipeline, made from subprocesses.
+
+Attempt of some interface.
+
+```
+type 't int_runnable                     (* internal runnable (command) with state 't *)
+type ext_runnable                        (* external runnable *)
+type 't process                          (* internal process, self-view *)
+type process_handle                      (* handle for a child process, internal or external *)
+type process_status = ...                (* see Unix.process_status *)
+
+type path_anchor =
+ | Cwd
+ | Absolute of path
+type path_walk = path_anchor * string list
+
+type file_handle
+
+(* need file operations *)
+val open_in : ... -> file_handle
+val open_out : ... -> file_handle
+val close : file_handle -> unit
+val with_handle : (Unix.file_descr -> 'a -> 'b) -> file_handle -> 'a -> 'b    (* be pragmatic *)
+val in_connector : unit -> file_handle   (* get a writable file handle pushing data to stdin of child *)
+val out_connector : unit -> file_handle   (* get a readable file handle pulling data from stdout of child *)
+val err_connector : unit -> file_handle   (* get a readable file handle pulling data from stderr of child *)
+
+(* The "connectors" are either implemented with temporary files or with pipes *)
+
+val ext_runnable : cwd:path_walk -> env:... -> command:(string * string array) ->
+       ext_runnable
+
+val int_runnable : cwd:path_walk -> env:... -> command:('t process -> process_status) ->
+       description:string ->
+       't int_runnable
+
+(* in the following: 's = the state type of the current process. 't = the type of the child *)
+
+type 's spawner
+val ext_spawn : ext_runnable -> 's spawner
+val int_spawn : ('s -> 't) -> 't int_runnable -> 's spawner
+(* Spawn a child by copying the current state of type 's with the 's->'t function *)
+
+val redirect_stdin : 's spawner -> file_handle -> 's spawner
+val redirect_stdout : 's spawner -> file_handle -> 's spawner
+val redirect_stderr : 's spawner -> file_handle -> 's spawner
+
+val pipeline : 's spawner list -> 's spawner
+val sequence : 's spawner list -> 's spawner
+
+val execute : 's spawner -> 's -> process_handle
+
+val on_termination : process_handle -> (unit -> unit) -> unit
+val on_waiting : (unit -> bool) -> unit
+val wait : process_handle -> process_status
+val wait_on_any : unit -> (process_handle * process_status) option
+ (* None = no subprocess running *)
+
+val state : 't process -> 't
+val pid : _ process -> int list
+val description : _ process -> string
+
+val current_pid : unit -> int list
+val current_description : unit -> string
+```
+
+## Caveats
+
+ - Deadlocks possible, e.g. wait on a process, but the waiter must deliver data to the process
