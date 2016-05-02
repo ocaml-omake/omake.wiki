@@ -131,6 +131,8 @@ val current_description : unit -> string
  - Deadlocks possible, e.g. wait on a process, but the waiter must deliver data to the process
  - file handles may be part of process state, and may be inherited to children. Some aspects of the handles are per process, however, in particular the file position. Not sure how to handle this, but I guess we need a file position per handle and process
  - don't allow select() on file handles that are used for connecting processes
+ - when waiting for a process, all handles writing into this process must already be closed
+ - we can take care of the handles created with our version of open_* and with connect_*. However, wrapped normal Unix.file_descr are limited. E.g. if a socket is assigned to stdin we support this only when all runnables are external.
 
 ## Channel abstraction
 
@@ -138,4 +140,4 @@ In the omake DSL there is a channel abstraction. This abstraction must be easily
 
 ## Job control
 
-osh supports some job control, like foreground and background jobs. Unsure what to do.
+osh supports some job control, like foreground and background jobs. Unsure what to do, probably drop this feature. omake is a build utility, not shell replacement.
