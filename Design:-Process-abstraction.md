@@ -36,11 +36,11 @@ A process has the ability to spawn a pipeline, made from subprocesses.
 Attempt of some interface.
 
 ```
-type 't int_runnable                     (* internal runnable (command) with state 't *)
-type ext_runnable                        (* external runnable *)
-type 't process                          (* internal process, self-view *)
-type process_handle                      (* handle for a child process, internal or external *)
-type process_status = ...                (* see Unix.process_status *)
+type 't int_runnable             (* internal runnable (command) with state 't *)
+type ext_runnable                (* external runnable *)
+type 't process                  (* internal process, self-view *)
+type process_handle              (* handle for a child process, internal or external *)
+type process_status = ...        (* see Unix.process_status *)
 
 type path_anchor =
  | Cwd
@@ -54,11 +54,20 @@ val open_in : ... -> file_handle
 val open_out : ... -> file_handle
 val close : file_handle -> unit
 val with_handle : (Unix.file_descr -> 'a -> 'b) -> file_handle -> 'a -> 'b    (* be pragmatic *)
-val in_connector : unit -> file_handle   (* get a writable file handle pushing data to stdin of child *)
-val out_connector : unit -> file_handle   (* get a readable file handle pulling data from stdout of child *)
-val err_connector : unit -> file_handle   (* get a readable file handle pulling data from stderr of child *)
+val wrap : Unix.file_descr -> file_handle   (* be pragmatic *)
+val connect_in : unit -> file_handle    (* writable handle pushing data to stdin of child *)
+val connect_out : unit -> file_handle   (* readable handle pulling data from stdout of child *)
+val connect_err : unit -> file_handle   (* readable handle pulling data from stderr of child *)
 
 (* The "connectors" are either implemented with temporary files or with pipes *)
+
+val block_until_readable : file_handle -> unit
+val block_until_writable : file_handle -> unit
+
+val read : file_handle -> bytes -> ...
+val write : file_handle -> bytes -> ...
+(* read/write functions for convenience *)
+
 
 val ext_runnable : cwd:path_walk -> env:... -> command:(string * string array) ->
        ext_runnable
@@ -77,6 +86,24 @@ val int_spawn : ('s -> 't) -> 't int_runnable -> 's spawner
 val redirect_stdin : 's spawner -> file_handle -> 's spawner
 val redirect_stdout : 's spawner -> file_handle -> 's spawner
 val redirect_stderr : 's spawner -> file_handle -> 's spawner
+
+(* e.g. Assign stdin of subprocess to a file:
+
+let fh = open_in "file"
+let sp2 = redirect_stdin sp1 fh
+let ph = execute sp2 state
+close fh
+let ps = wait ph
+
+Read from stdin of a subprocess:
+
+let fh = connect_in()
+let sp2 = redirect_stdin sp1 fh
+let ph = execute sp2 state
+let ps = wait ph
+read fh buf ...
+close fh
+*)
 
 val pipeline : 's spawner list -> 's spawner
 val sequence : 's spawner list -> 's spawner
@@ -100,3 +127,9 @@ val current_description : unit -> string
 ## Caveats
 
  - Deadlocks possible, e.g. wait on a process, but the waiter must deliver data to the process
+ - file handles may be part of process state, and may be inherited to children. Some aspects of the handles are per process, however, in particular the file position. Not sure how to handle this, but I guess we need a file position per handle and process
+ - don't allow select() on file handles that are used for connecting processes
+
+## Channel abstraction
+
+In the omake DSL there is a channel abstraction. This abstraction must be easily reducible on this API.
