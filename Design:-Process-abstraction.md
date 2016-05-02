@@ -105,10 +105,12 @@ read fh buf ...
 close fh
 *)
 
-val pipeline : 's spawner list -> 's spawner
-val sequence : 's spawner list -> 's spawner
+val pipeline : 's spawner list -> 's spawner   (* | *)
+val sequence : 's spawner list -> 's spawner   (* ; *)
+val and_then : ...   (* && *)
+val or_else : ...    (* || *)
 
-val execute : 's spawner -> 's -> process_handle
+val execute : 's spawner -> 's -> process_handle   (* & *)
 
 val on_termination : process_handle -> (unit -> unit) -> unit
 val on_waiting : (unit -> bool) -> unit
@@ -133,3 +135,7 @@ val current_description : unit -> string
 ## Channel abstraction
 
 In the omake DSL there is a channel abstraction. This abstraction must be easily reducible on this API.
+
+## Job control
+
+osh supports some job control, like foreground and background jobs. Unsure what to do.
