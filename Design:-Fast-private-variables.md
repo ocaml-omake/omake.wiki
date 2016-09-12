@@ -65,11 +65,11 @@ type var_info =
 
 In `Omake_ast_ir` there is already a static analysis of the scopes. The `VarPrivate` generated there calculates the right `p` and `k` parameters.
 
-**Caveat:** Note that `var_info` is then only valid in a certain scope. When a private variable is copied to another scope the parameters need to be updated.
+**Caveat:** Note that `var_info` is then only valid in a certain scope. When a private variable is copied to another scope the parameters need to be updated. This is the main reason why we save the `scope_id` with the private variables. This ID allows us to check at runtime whether the frame reachable by ascending the static parent `p` times has the expected ID.
 
 # How private variables are updated
 
-Generally, an update of a variable that was defined in the same scope is just accomplished by mutating the content array of the frame. **We only allow updates of private variables in the same function, but not updates of variables in parent scopes.**
+Generally, an update of a variable that was defined in the same scope is just accomplished by mutating the content array of the frame. **We only allow updates of private variables in the same function, but not updates of variables in parent scopes. The only exception of that are anonymous functions created with the `=>` notation which simply count as subscope (see below) but not as a new functional scope.**
 
 Omake does not only create new scopes for functions, but also for sections within functions. These subscopes need to be managed.
 
