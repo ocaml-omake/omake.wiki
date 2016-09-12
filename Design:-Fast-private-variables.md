@@ -91,3 +91,60 @@ f() =
         x = bar                   # index 1
         export x                  # copy index 1 to index 0
 ```
+
+# Discussion
+
+The following works correctly with the new concept:
+
+```
+private.x = foo
+f() =
+    println($(x))
+f()                   # prints: foo
+x = bar
+f()                   # prints: bar
+``` 
+
+In the current implementation, the second call of `f` resets the static environment to the state when the function `f` was defined. Hence, both invocations of `f` print `foo`. In the new implementation, the frame is directly mutated, and `f` sees the update.
+
+Loops of the following kind were initially the reason to investigate the problems with private variables (see https://github.com/gerdstolpmann/omake/issues/40):
+
+```
+f(vals) =
+    private.l[] = 
+    foreach(n => ..., $(vals))
+        l += $(n)
+        export l
+    value $(l)
+```
+
+The body of `foreach` is now considered as a body taking parameters, but no longer as an anonymous function. In the new implementation of private variables this body is considered as a subscope of the function `f`. The instance of `l` in the body gets a separate index in the frame. The export copies this frame value to the index of `l` in the main function.
+
+Note that `foreach` is a primitive, but nevertheless a function. The question is what the target of the export is. For dynamic variables, it is always the direct caller, i.e. `l` as dynamic variable would be exported to `foreach` which would have to reexport `l` to its own caller, `f`. For private variables, the target of the export is always the enclosing (sub) scope, in the static sense. The difference becomes clearer when we define a wrapper for `foreach`:
+
+```
+wrap(body, list) =
+    value $(foreach $(body), $(list))
+
+f(vals) =
+    private.l[] = 
+    wrap(n => ..., $(vals))
+        l += $(n)
+        export l
+    value $(l)
+```
+
+With private variables, this continues to work. With dynamic variables, we need to add further code to pass the updates on:
+
+```
+wrap(body, list) =
+    export                       # export all dynamic updates we receive from `foreach`
+    value $(foreach $(body), $(list))
+
+f(vals) =
+    public.l[] =                 # l has now dynamic scope
+    wrap(n => ..., $(vals))
+        l += $(n)
+        export l
+    value $(l)
+```
