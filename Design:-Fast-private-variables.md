@@ -10,7 +10,8 @@ We define
 
 ```
 type frame =
-  { dparent : frame;
+  { id : scope_id;
+    dparent : frame;
     sparent : frame;
     content : value array
   }
@@ -18,15 +19,34 @@ type frame =
 
 A frame is allocated when a function is entered. The `dparent` is the dynamic parent, i.e. the frame of the caller of the function. The `sparent` is the static parent, i.e. the current frame when the function was defined.
 
+All frames for the same scope share the same `scope_id`. In particular, when a new function is defined, the scope for that function gets a fresh `scope_id`.
+
 Note that we avoid option types for `dparent` and `sparent`. The root frame is
 
 ```
 let rec root_frame =
-  { dparent = root_frame;
+  { id = ...;
+    dparent = root_frame;
     sparent = root_frame;
     content = [| |];
   }
 ```
+
+# Environment: also includes a dictionary
+
+The static environment consists of
+
+ - the current frame
+ - a dictionary of all visible private variables
+
+```
+type env =
+  { frame : frame;
+    dict : (string -> (scope_id * int)) mapping;
+  }
+```
+
+Every name is mapped to a pair `(id,k)` with the ID of the scope, and the position `k` of the variable in the frame for the scope.
 
 # How private variables are referenced
 
@@ -36,7 +56,7 @@ We change `var_info` as follows:
 
 ```
 type var_info =
-   VarPrivate        of Lm_location.t * var * (* p: *) int * (* k: *) int
+   VarPrivate        of Lm_location.t * var * scope_id * (* p: *) int * (* k: *) int
  | VarThis           of Lm_location.t * var
  | VarVirtual        of Lm_location.t * var
  | VarGlobal         of Lm_location.t * var
@@ -49,7 +69,11 @@ In `Omake_ast_ir` there is already a static analysis of the scopes. The `VarPriv
 
 # How private variables are updated
 
-All scopes of a function share the same frame, but the variables with the same names use different array indices. Example:
+Generally, an update of a variable that was defined in the same scope is just accomplished by mutating the content array of the frame. **We only allow updates of private variables in the same function, but not updates of variables in parent scopes.**
+
+Omake does not only create new scopes for functions, but also for sections within functions. These subscopes need to be managed.
+
+All subscopes of a function share the same frame, but the variables with the same names use different array indices. Example:
 
 ```
 f() =
