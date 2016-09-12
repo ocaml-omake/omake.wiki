@@ -166,4 +166,16 @@ f() =
 
 The `tricky` helper calls the body with itself as first argument. This allows it to do a recursive call (when `k=0`). We also set `j=foo` to have something to remember from the first invocation of the body. In the self call, the value `j` is still the same (`foo`) because the frame is the same, and the result is `foo`. If the body was executed as a real function, a new frame would be allocated, and `j` would be again undefined.
 
-Note that there is still the `fun` keyword to define real anonymous functions.
+Note that there is still the `fun` keyword to define real anonymous functions, but for these the same restrictions apply as for named functions, in particular we don't allow exports of private variables at the end of the function to the enclosing scope.
+
+# Is there anything bad with mutable frames?
+
+Omake tries to avoid mutable state as much as possible for two reasons:
+
+ - A subscope can be created by just sharing the current definition of variables with the parent.
+ - Windows only: Sub processes are emulated by threads, and immutable content makes it easy to keep the state of the threads separated.
+
+Are mutable frames incompatible with these techniques?
+
+ - Subscopes: The dynamic scope is unaffected by our change. For the static scope we define explicit ways how to deal with the problem of creating subscopes.
+ - Threads-emulate-processes: When a new thread is created, we need to copy the whole stack. This is quite expensive, but this operation is rare, and it is unlikely to reduce the measurable performance.
