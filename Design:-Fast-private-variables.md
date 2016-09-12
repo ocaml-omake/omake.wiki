@@ -148,3 +148,22 @@ f(vals) =
         export l
     value $(l)
 ```
+
+The `=>` notation no longer creates a function, but just a parameterized body. The main difference is that it shares the frame with the enclosing function, and does not create a subframe when it is called. This is visible to the programmer, as this example demonstrates:
+
+```
+tricky(body, k) =
+    body($(body), $(k))
+f() =
+    tricky(self,k => ..., 0)
+        declare private.j
+        if $(eq $k, 0)
+            j = foo
+            self($(self), 1)
+        else
+            value $j
+```
+
+The `tricky` helper calls the body with itself as first argument. This allows it to do a recursive call (when `k=0`). We also set `j=foo` to have something to remember from the first invocation of the body. In the self call, the value `j` is still the same (`foo`) because the frame is the same, and the result is `foo`. If the body was executed as a real function, a new frame would be allocated, and `j` would be again undefined.
+
+Note that there is still the `fun` keyword to define real anonymous functions.
