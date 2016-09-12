@@ -105,7 +105,7 @@ x = bar
 f()                   # prints: bar
 ``` 
 
-In the current implementation, the second call of `f` resets the static environment to the state when the function `f` was defined. Hence, both invocations of `f` print `foo`. In the new implementation, the frame is directly mutated, and `f` sees the update.
+In the old implementation, the second call of `f` resets the static environment to the state when the function `f` was defined. Hence, both invocations of `f` print `foo`. In the new implementation, the frame is directly mutated, and `f` sees the update.
 
 Loops of the following kind were initially the reason to investigate the problems with private variables (see https://github.com/gerdstolpmann/omake/issues/40):
 
