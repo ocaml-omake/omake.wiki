@@ -124,3 +124,19 @@ The functor is then:
 ```
 module Eval : functor (Fs:FS) (Env:ENV_EVAL) -> EVAL
 ```
+
+# Executor
+
+See separate doc about "process abstraction".
+
+# Shell
+
+TBD
+
+# Builder
+
+TBD
+
+# Main
+
+The main program instantiates the functors one after the other. First at this point we define the environment module `Omake_env`.
